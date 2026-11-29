@@ -97,6 +97,7 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
       HAS_WINGET_TOKEN: ${{ secrets.WINGET_TOKEN != '' }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v5
 
@@ -113,14 +114,20 @@ jobs:
           $base = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v$env:VERSION"
           $out = "manifests\d\DamianH\BrowserWrangler\$env:VERSION"
           New-Item -ItemType Directory -Force $out | Out-Null
+          $release = gh release view "v$env:VERSION" --repo $env:GITHUB_REPOSITORY --json body,url | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw "Could not read release notes for v$env:VERSION." }
+          $releaseNotes = ($release.body -split "\r?\n" | ForEach-Object {
+            if ($_ -eq '') { '' } else { "  $_" }
+          }) -join "`n"
           foreach ($f in Get-ChildItem installer\winget\*.yaml) {
-            (Get-Content $f -Raw) `
+            $content = (Get-Content $f -Raw) `
               -replace '\{VERSION\}', $env:VERSION `
               -replace '\{X64_URL\}', "$base/BrowserWrangler-$env:VERSION-x64-setup.exe" `
               -replace '\{X64_SHA256\}', (Get-FileHash $x64.FullName -Algorithm SHA256).Hash `
               -replace '\{ARM64_URL\}', "$base/BrowserWrangler-$env:VERSION-arm64-setup.exe" `
-              -replace '\{ARM64_SHA256\}', (Get-FileHash $arm.FullName -Algorithm SHA256).Hash |
-              Set-Content (Join-Path $out $f.Name) -Encoding utf8
+              -replace '\{ARM64_SHA256\}', (Get-FileHash $arm.FullName -Algorithm SHA256).Hash
+            $content = $content.Replace('{RELEASE_NOTES_URL}', $release.url).Replace('{RELEASE_NOTES}', $releaseNotes)
+            Set-Content -Value $content -Path (Join-Path $out $f.Name) -Encoding utf8
           }
           Get-ChildItem $out
 
