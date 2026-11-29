@@ -21,5 +21,8 @@ Tags:
   - router
   - url
   - productivity
+ReleaseNotes: |-
+{RELEASE_NOTES}
+ReleaseNotesUrl: "{RELEASE_NOTES_URL}"
 ManifestType: defaultLocale
 ManifestVersion: 1.6.0
