@@ -1,4 +1,5 @@
 using BrowserWrangler.Core.Discovery;
+using BrowserWrangler.Core.Launching;
 using BrowserWrangler.Core.Models;
 using Microsoft.Data.Sqlite;
 
@@ -6,6 +7,104 @@ namespace BrowserWrangler.Core.Tests;
 
 public class DiscoveryParserTests
 {
+    [Fact]
+    public void Ladybird_fingerprint_recognizes_the_installed_executable()
+    {
+        DirectoryInfo temp = Directory.CreateTempSubdirectory();
+        try
+        {
+            string exe = Path.Combine(temp.FullName, "LadyBird.exe");
+            File.WriteAllText(exe, "");
+            var browser = new Browser("ladybird", "Ladybird", exe);
+
+            BrowserDiscovery.Fingerprint(exe, browser);
+
+            Assert.Equal(BrowserEngine.Ladybird, browser.Engine);
+            Assert.Equal(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "Ladybird", "Profiles"), browser.DataPath);
+        }
+        finally
+        {
+            temp.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Ladybird_discovery_routes_to_named_profiles_and_private_window()
+    {
+        DirectoryInfo root = Directory.CreateTempSubdirectory();
+        try
+        {
+            foreach (string name in new[] { "work_2", "private", "default", "-personal", "MixedCase" })
+            {
+                root.CreateSubdirectory(name);
+            }
+
+            var browser = new Browser("ladybird", "Ladybird", "ladybird.exe")
+            {
+                Engine = BrowserEngine.Ladybird,
+                IsAutoDiscovered = true,
+                DataPath = root.FullName,
+            };
+
+            LadybirdProfiles.Discover(browser);
+            BrowserMerger.Sort([browser]);
+
+            var link = new ClickPayload("https://example.com/?a=1&b=2") { AppMode = true };
+            Assert.Collection(browser.Profiles,
+                p => Assert.Equal(("default", false, "\"https://example.com/?a=1&b=2\""),
+                    (p.Id, p.IsIncognito, BrowserLauncher.BuildArguments(p, link))),
+                p => Assert.Equal("--profile=-personal \"https://example.com/?a=1&b=2\"", BrowserLauncher.BuildArguments(p, link)),
+                p => Assert.Equal(("profile-private", false, "--profile=private \"https://example.com/?a=1&b=2\""),
+                    (p.Id, p.IsIncognito, BrowserLauncher.BuildArguments(p, link))),
+                p => Assert.Equal("work_2", p.Name),
+                p => Assert.Equal(("private", true, "--new-window --private \"https://example.com/?a=1&b=2\""),
+                    (p.Id, p.IsIncognito, BrowserLauncher.BuildArguments(p, link))));
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Ladybird_discovery_preserves_the_existing_default_before_first_launch()
+    {
+        DirectoryInfo temp = Directory.CreateTempSubdirectory();
+        try
+        {
+            var saved = new Browser("ladybird", "Ladybird", "ladybird.exe") { IsAutoDiscovered = true };
+            BrowserDiscovery.AddDefaultProfileIfEmpty(saved);
+            BrowserProfile oldDefault = Assert.Single(saved.Profiles);
+            oldDefault.IsHidden = true;
+            oldDefault.UserArg = "--new-window";
+            oldDefault.Rules.Add(new MatchRule());
+            var fresh = new Browser(saved.Id, saved.Name, saved.OpenCommand)
+            {
+                Engine = BrowserEngine.Ladybird,
+                IsAutoDiscovered = true,
+                DataPath = Path.Combine(temp.FullName, "not-created"),
+            };
+
+            LadybirdProfiles.Discover(fresh);
+            Browser browser = Assert.Single(BrowserMerger.Merge([fresh], [saved]));
+
+            Assert.Collection(browser.Profiles,
+                p =>
+                {
+                    Assert.Equal(oldDefault.LongId, p.LongId);
+                    Assert.True(p.IsHidden);
+                    Assert.Equal("--new-window", p.UserArg);
+                    Assert.Same(oldDefault.Rules[0], Assert.Single(p.Rules));
+                },
+                p => Assert.True(p.IsIncognito));
+        }
+        finally
+        {
+            temp.Delete(recursive: true);
+        }
+    }
+
     [Fact]
     public void ParseLocalState_reads_profiles_from_info_cache()
     {

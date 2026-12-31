@@ -7,6 +7,7 @@ public enum BrowserEngine
     Unknown,
     Chromium,
     Gecko,
+    Ladybird,
 }
 
 /// <summary>

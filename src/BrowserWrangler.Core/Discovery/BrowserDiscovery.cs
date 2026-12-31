@@ -35,6 +35,7 @@ public static class BrowserDiscovery
                 b,
                 instanceIds.GetValueOrDefault(b.Id, string.Empty),
                 includeFirefoxClassicProfiles);
+            LadybirdProfiles.Discover(b);
             AddDefaultProfileIfEmpty(b);
         }
 
@@ -129,8 +130,8 @@ public static class BrowserDiscovery
     }
 
     /// <summary>
-    /// Detects the browser engine from files next to the executable
-    /// (Chromium ships *_proxy.exe, Gecko ships xul.dll) and infers the profile data folder.
+    /// Detects the browser engine from the executable name or neighboring files
+    /// and infers the profile data folder.
     /// </summary>
     public static void Fingerprint(string exePath, Browser browser)
     {
@@ -151,6 +152,13 @@ public static class BrowserDiscovery
         string exeName = Path.GetFileName(exePath).ToLowerInvariant();
         string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         string roamingAppData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+
+        if (exeName == "ladybird.exe")
+        {
+            browser.Engine = BrowserEngine.Ladybird;
+            browser.DataPath = Path.Combine(roamingAppData, "Ladybird", "Profiles");
+            return;
+        }
 
         foreach (string file in Directory.EnumerateFiles(folder))
         {

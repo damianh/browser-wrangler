@@ -34,7 +34,7 @@ them permanently.
 ## Features
 
 - **Registers as a browser** — per-user registry (no admin), guided first-run setup, health checks with one-click fixes
-- **Browser & profile discovery** — installed browsers, Chromium profiles, Firefox profiles, Firefox Multi-Account Containers, incognito/private entries, with real profile avatars
+- **Browser & profile discovery** — installed browsers, Chromium, Firefox, and Ladybird profiles, Firefox Multi-Account Containers, incognito/private entries, with real profile avatars where available
 - **Rules engine** — substring/regex match on whole URL, domain or path; drag-to-reorder priority; fallback default profile; bt-compatible rule syntax (`scope:domain|priority:2|github.com`)
 - **Optional local HTML routing** — when enabled in Settings, Browser Wrangler advertises `.htm/.html` support in Windows so local HTML files can be routed by your rules
 - **URL pipeline** — Outlook Safelinks unwrap, optional shortened-link expansion, and find/replace substitutions (`substr|find|replace`, `rgx|find|replace`)
@@ -78,6 +78,13 @@ Browser Wrangler can route links to Firefox Multi-Account Containers as profile 
 This requires the Firefox extension
 [Open external links in a container](https://addons.mozilla.org/firefox/addon/open-url-in-container/)
 to be installed in Firefox.
+
+## Ladybird
+
+The [native Windows alpha](https://ladybird.org/posts/windows-alpha/) appears on the
+Browsers page with its **Default** target, any existing named profiles, and a
+**Private** target that opens a private window using Ladybird's default profile.
+Refresh the Browsers page after installing Ladybird or creating a named profile.
 
 ## Building
 
